@@ -3,344 +3,499 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
 <title>stopit-master</title>
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { min-height: 100%; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    background: #000; color: #f7f7f8; overflow-x: hidden;
-    -webkit-font-smoothing: antialiased;
-    cursor: none;
-  }
-  a, button, .skill { cursor: none; }
-
-  /* ── moving backdrop: spectral bands + fine grid + lime pointer glow ── */
-  .bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; background: #000; }
-  .stage {
-    position: absolute; inset: -25%;
-    filter: blur(60px) saturate(150%); opacity: .72;
-    will-change: transform;
-  }
-  .band {
-    position: absolute; top: -30%; height: 165%; border-radius: 999px;
-    mix-blend-mode: screen; will-change: transform, opacity;
-    animation: drift 32s cubic-bezier(.45, 0, .55, 1) infinite alternate;
-  }
-  .band.violet  { left: 8%;  width: 16vw; min-width: 130px; background: linear-gradient(180deg, transparent 4%, rgba(126, 84, 255, .36) 34%, rgba(88, 74, 240, .2) 62%, transparent 96%); }
-  .band.cyan    { left: 30%; width: 11vw; min-width: 90px;  background: linear-gradient(180deg, transparent 6%, rgba(70, 186, 255, .3) 38%, rgba(64, 226, 219, .18) 66%, transparent 96%); animation-duration: 36s; animation-delay: -8s; }
-  .band.lime    { left: 52%; width: 12vw; min-width: 100px; background: linear-gradient(180deg, transparent 4%, rgba(194, 248, 79, .28) 40%, rgba(120, 220, 120, .14) 70%, transparent 96%); animation-duration: 40s; animation-delay: -15s; }
-  .band.magenta { left: 74%; width: 9vw;  min-width: 80px;  background: linear-gradient(180deg, transparent 6%, rgba(255, 96, 190, .24) 42%, rgba(150, 90, 255, .16) 68%, transparent 96%); animation-duration: 34s; animation-delay: -4s; }
-  .band.warm    { left: 2%;  width: 7vw;  min-width: 70px;  background: linear-gradient(180deg, transparent 8%, rgba(255, 170, 90, .18) 45%, transparent 92%); animation-duration: 44s; animation-delay: -20s; }
-  @keyframes drift {
-    0%   { transform: translate3d(-22vw, 2vh, 0) rotate(21deg) scaleY(.9) skewX(-1.5deg); opacity: .38; }
-    50%  { transform: translate3d(6vw, -3vh, 0) rotate(25deg) scaleY(1.05) skewX(1.5deg); opacity: .78; }
-    100% { transform: translate3d(32vw, 7vh, 0) rotate(19deg) scaleY(1.16) skewX(-1deg); opacity: .46; }
-  }
-  .grid {
-    position: fixed; inset: 0; z-index: 1; pointer-events: none;
-    background-image:
-      linear-gradient(to right, rgba(255, 255, 255, .04) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, .04) 1px, transparent 1px);
-    background-size: 64px 64px;
-    -webkit-mask-image: radial-gradient(ellipse 82% 72% at 50% 34%, #000 18%, transparent 78%);
-    mask-image: radial-gradient(ellipse 82% 72% at 50% 34%, #000 18%, transparent 78%);
-  }
-  #glow {
-    position: fixed; left: 0; top: 0; z-index: 1; pointer-events: none;
-    width: 720px; height: 720px; border-radius: 50%;
-    background: radial-gradient(circle, rgba(194, 248, 79, .17) 0%, rgba(194, 248, 79, .07) 36%, rgba(194, 248, 79, 0) 68%);
-    opacity: 0; transition: opacity .45s ease; will-change: transform;
-  }
-  body.cursor-on #glow { opacity: 1; }
-
-  /* ── cursor: fixed viewport overlay, always centred on the pointer ── */
-  #cursor { position: fixed; inset: 0; z-index: 9999; pointer-events: none; }
-  #ring, #dot, #aura { position: absolute; left: 0; top: 0; border-radius: 50%; opacity: 0; will-change: transform; }
-  #aura {
-    width: 240px; height: 240px;
-    background: radial-gradient(circle, rgba(194, 248, 79, .16) 0%, rgba(194, 248, 79, .05) 42%, transparent 70%);
-    transition: opacity .3s ease;
-  }
-  #ring {
-    width: 34px; height: 34px; border: 1.5px solid #c2f84f;
-    box-shadow: 0 0 18px rgba(194, 248, 79, .4), inset 0 0 10px rgba(194, 248, 79, .1);
-    transition: opacity .18s ease, width .28s cubic-bezier(.16, 1, .3, 1), height .28s cubic-bezier(.16, 1, .3, 1), background .25s ease, border-color .25s ease, box-shadow .25s ease;
-  }
-  #dot {
-    width: 6px; height: 6px; background: #eaffb0;
-    box-shadow: 0 0 12px rgba(194, 248, 79, .95);
-    transition: opacity .18s ease;
-  }
-  body.cursor-on #ring, body.cursor-on #dot, body.cursor-on #aura { opacity: 1; }
-  body.cursor-hover #ring {
-    width: 58px; height: 58px; background: rgba(194, 248, 79, .12);
-    border-color: #d6ff6b; box-shadow: 0 0 30px rgba(194, 248, 79, .5);
-  }
-  body.cursor-press #ring {
-    width: 26px; height: 26px; background: rgba(194, 248, 79, .3);
-  }
-
-  /* ── glass card ── */
-  .wrap {
-    position: relative; z-index: 2; min-height: 100vh;
-    display: flex; align-items: center; justify-content: center;
-    padding: 48px 20px;
-    animation: enter .9s cubic-bezier(.16, 1, .3, 1) both;
-  }
-  @keyframes enter {
-    from { opacity: 0; transform: translateY(26px) scale(.97); }
-    to   { opacity: 1; transform: translateY(0) scale(1); }
-  }
-  .card {
-    position: relative; width: 100%; max-width: 560px;
-    padding: 40px 34px 30px; border-radius: 28px; text-align: center;
-    background: linear-gradient(138deg, rgba(24, 24, 30, .74) 0%, rgba(10, 10, 13, .68) 48%, rgba(194, 248, 79, .06) 100%);
-    -webkit-backdrop-filter: blur(24px) saturate(125%);
-    backdrop-filter: blur(24px) saturate(125%);
-    border: 1px solid rgba(255, 255, 255, .1);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 -1px 0 rgba(255, 255, 255, .03), 0 40px 90px -50px rgba(0, 0, 0, .95);
-    overflow: hidden; transform-style: preserve-3d;
-    transform: perspective(1100px) rotateX(0deg) rotateY(0deg);
-    transition: transform .4s cubic-bezier(.16, 1, .3, 1);
-  }
-  .card::before {
-    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-    background-image:
-      linear-gradient(to right, rgba(255, 255, 255, .035) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, .035) 1px, transparent 1px);
-    background-size: 42px 42px;
-    -webkit-mask-image: radial-gradient(ellipse 80% 70% at 70% 15%, #000, transparent 75%);
-    mask-image: radial-gradient(ellipse 80% 70% at 70% 15%, #000, transparent 75%);
-  }
-  .card::after {
-    content: ""; position: absolute; top: 0; left: 12%; right: 12%; height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(194, 248, 79, .65), transparent);
-  }
-  .spot {
-    position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-    background: radial-gradient(520px circle at var(--mx, 50%) var(--my, 18%), rgba(194, 248, 79, .13), rgba(70, 186, 255, .05) 32%, transparent 60%);
-    transition: opacity .3s ease;
-  }
-
-  /* ── content ── */
-  .reveal { animation: rise .7s cubic-bezier(.16, 1, .3, 1) both; animation-delay: var(--d, 0s); }
-  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
-
-  .badge {
-    position: relative; display: inline-flex; align-items: center; gap: 8px;
-    padding: 7px 14px; margin-bottom: 20px; border-radius: 999px;
-    background: rgba(194, 248, 79, .07); border: 1px solid rgba(194, 248, 79, .28);
-    color: #c2f84f; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 11px; letter-spacing: .14em; text-transform: uppercase;
-  }
-  .badge .dot { width: 6px; height: 6px; border-radius: 50%; background: #c2f84f; box-shadow: 0 0 10px #c2f84f; animation: pulse 2.2s ease-in-out infinite; }
-  @keyframes pulse { 0%, 100% { opacity: .45; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.15); } }
-
-  h1 {
-    position: relative; font-size: clamp(30px, 5.6vw, 42px); font-weight: 800;
-    letter-spacing: -.03em; line-height: 1.12; margin-bottom: 10px;
-    background: linear-gradient(95deg, #ffffff 25%, #e8ffd0 55%, #c2f84f 95%);
-    -webkit-background-clip: text; background-clip: text;
-    -webkit-text-fill-color: transparent; color: transparent;
-  }
-  .tagline { position: relative; color: #c9c9d0; font-size: 16px; margin-bottom: 14px; }
-  .bio { position: relative; color: #9a9aa2; font-size: 14px; line-height: 1.7; margin-bottom: 28px; }
-
-  .section { position: relative; text-align: left; margin-bottom: 26px; }
-  .label {
-    display: flex; align-items: center; gap: 12px; margin-bottom: 12px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: #9a9aa2;
-  }
-  .label::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(194, 248, 79, .4), transparent); }
-
-  .skills { display: flex; flex-wrap: wrap; gap: 10px; }
-  .skill {
-    display: inline-flex; align-items: center; gap: 8px;
-    padding: 10px 16px; border-radius: 999px;
-    background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .1);
-    color: #d6d6dc; font-size: 14px; font-weight: 500;
-    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-    transition: transform .25s cubic-bezier(.16, 1, .3, 1), border-color .25s ease, background .25s ease, box-shadow .25s ease, color .25s ease;
-  }
-  .skill:hover {
-    transform: translateY(-4px); color: #fff;
-    border-color: rgba(194, 248, 79, .55); background: rgba(194, 248, 79, .08);
-    box-shadow: 0 14px 28px -16px rgba(194, 248, 79, .7), 0 0 0 1px rgba(194, 248, 79, .12);
-  }
-  .skill i { font-style: normal; font-size: 15px; }
-
-  .now { list-style: none; display: grid; gap: 9px; }
-  .now li { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #c9c9d0; }
-  .now .pulse { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #c2f84f; box-shadow: 0 0 10px rgba(194, 248, 79, .8); animation: pulse 2.4s ease-in-out infinite; }
-  .now li:nth-child(2) .pulse { animation-delay: .5s; }
-  .now li:nth-child(3) .pulse { animation-delay: 1s; }
-
-  /* ── gradient button with sheen sweep ── */
-  .btn {
-    position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 12px;
-    width: 100%; padding: 15px 20px; border-radius: 16px; isolation: isolate; overflow: hidden;
-    text-decoration: none; font-size: 15px; font-weight: 700; color: #0a0a0a;
-    background: linear-gradient(135deg, #d6ff6b 0%, #c2f84f 45%, #86d92e 100%);
-    box-shadow: 0 16px 36px -16px rgba(194, 248, 79, .65), inset 0 1px 0 rgba(255, 255, 255, .55);
-    transition: transform .25s cubic-bezier(.16, 1, .3, 1), box-shadow .25s ease, filter .25s ease;
-  }
-  .btn::after {
-    content: ""; position: absolute; inset: 0; z-index: -1;
-    background: linear-gradient(100deg, transparent 20%, rgba(255, 255, 255, .6) 48%, transparent 70%);
-    transform: translateX(-130%); transition: transform .7s cubic-bezier(.16, 1, .3, 1);
-  }
-  .btn:hover { transform: translateY(-3px) scale(1.015); box-shadow: 0 24px 46px -16px rgba(194, 248, 79, .8); filter: brightness(1.05); }
-  .btn:hover::after { transform: translateX(130%); }
-  .btn:active { transform: translateY(-1px) scale(.99); }
-  .btn:focus-visible { outline: 2px solid #c2f84f; outline-offset: 4px; }
-  .btn-icon {
-    width: 30px; height: 30px; flex: none; border-radius: 50%;
-    display: inline-flex; align-items: center; justify-content: center;
-    background: #0a0a0a; color: #c2f84f; font-size: 15px;
-    transition: transform .3s cubic-bezier(.16, 1, .3, 1);
-  }
-  .btn:hover .btn-icon { transform: rotate(-10deg) scale(1.08); }
-  .arrow { margin-left: auto; font-size: 16px; transition: transform .25s ease; }
-  .btn:hover .arrow { transform: translate(3px, -3px); }
-
-  .foot { margin-top: 22px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; letter-spacing: .1em; color: #5b5b63; }
-
-  @media (max-width: 560px) {
-    .card { padding: 32px 22px 26px; border-radius: 24px; }
-    .bio { font-size: 13px; }
-    #glow { width: 460px; height: 460px; }
-    .grid { background-size: 46px 46px; }
-  }
-  @media (hover: none), (pointer: coarse) {
-    html, body, a, button, .skill { cursor: auto; }
-    #cursor, #glow { display: none; }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .band, .badge .dot, .now .pulse, .reveal, .wrap { animation: none !important; }
-  }
-</style>
 </head>
-<body>
+<body bgcolor="#000000">
 
-  <div class="bg" aria-hidden="true">
-    <div class="stage" id="stage">
-      <span class="band violet"></span>
-      <span class="band cyan"></span>
-      <span class="band lime"></span>
-      <span class="band magenta"></span>
-      <span class="band warm"></span>
-    </div>
-  </div>
-  <div class="grid" aria-hidden="true"></div>
-  <div id="glow" aria-hidden="true"></div>
+<svg id="page" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="About stopit-master" width="100%" height="100%">
+  <defs>
+    <filter id="blur60" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="55"/>
+    </filter>
+    <filter id="cardShadow" x="-40%" y="-40%" width="180%" height="200%">
+      <feDropShadow dx="0" dy="28" stdDeviation="26" flood-color="#000000" flood-opacity="0.65"/>
+    </filter>
+    <filter id="btnGlow" x="-30%" y="-60%" width="160%" height="240%">
+      <feDropShadow dx="0" dy="12" stdDeviation="11" flood-color="#c2f84f" flood-opacity="0.45"/>
+    </filter>
 
-  <div id="cursor" aria-hidden="true">
-    <div id="aura"></div>
-    <div id="ring"></div>
-    <div id="dot"></div>
-  </div>
+    <linearGradient id="gViolet" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7e54ff" stop-opacity="0"/>
+      <stop offset="0.34" stop-color="#7e54ff" stop-opacity="0.42"/>
+      <stop offset="0.62" stop-color="#584af0" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#584af0" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="gCyan" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#46baff" stop-opacity="0"/>
+      <stop offset="0.4" stop-color="#46baff" stop-opacity="0.34"/>
+      <stop offset="0.7" stop-color="#40e2db" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#40e2db" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="gLime" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c2f84f" stop-opacity="0"/>
+      <stop offset="0.4" stop-color="#c2f84f" stop-opacity="0.32"/>
+      <stop offset="0.7" stop-color="#78dc78" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#78dc78" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="gMagenta" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff60be" stop-opacity="0"/>
+      <stop offset="0.42" stop-color="#ff60be" stop-opacity="0.27"/>
+      <stop offset="0.68" stop-color="#965aff" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#965aff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="gWarm" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffaa5a" stop-opacity="0"/>
+      <stop offset="0.45" stop-color="#ffaa5a" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#ffaa5a" stop-opacity="0"/>
+    </linearGradient>
 
-  <div class="wrap">
-    <main class="card" id="card">
-      <div class="spot" aria-hidden="true"></div>
+    <radialGradient id="gGlow">
+      <stop offset="0" stop-color="#c2f84f" stop-opacity="0.18"/>
+      <stop offset="0.4" stop-color="#c2f84f" stop-opacity="0.07"/>
+      <stop offset="1" stop-color="#c2f84f" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gAura">
+      <stop offset="0" stop-color="#c2f84f" stop-opacity="0.18"/>
+      <stop offset="0.45" stop-color="#c2f84f" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#c2f84f" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gDot">
+      <stop offset="0" stop-color="#eaffb0" stop-opacity="1"/>
+      <stop offset="0.4" stop-color="#c2f84f" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#c2f84f" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gSpot">
+      <stop offset="0" stop-color="#c2f84f" stop-opacity="0.16"/>
+      <stop offset="0.45" stop-color="#46baff" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gMask" cx="0.5" cy="0.34" r="0.62">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.6" stop-color="#ffffff" stop-opacity="0.8"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="gMask2" cx="0.72" cy="0.18" r="0.55">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.6" stop-color="#ffffff" stop-opacity="0.7"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
 
-      <div class="badge reveal" style="--d:.05s"><span class="dot"></span> First-year CS student</div>
-      <h1 class="reveal" style="--d:.12s">Hi, I'm stopit-master</h1>
-      <p class="tagline reveal" style="--d:.18s">Building things with code, one bug at a time.</p>
-      <p class="bio reveal" style="--d:.24s">I like backend logic, databases, and figuring out how stuff works under the hood. This is my corner of the internet.</p>
+    <linearGradient id="gCard" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1a1a21" stop-opacity="0.88"/>
+      <stop offset="0.5" stop-color="#0b0b0f" stop-opacity="0.82"/>
+      <stop offset="1" stop-color="#1c2410" stop-opacity="0.74"/>
+    </linearGradient>
+    <linearGradient id="gLimeBtn" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d6ff6b"/>
+      <stop offset="0.45" stop-color="#c2f84f"/>
+      <stop offset="1" stop-color="#86d92e"/>
+    </linearGradient>
+    <linearGradient id="gTitle" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.55" stop-color="#e8ffd0"/>
+      <stop offset="1" stop-color="#c2f84f"/>
+    </linearGradient>
+    <linearGradient id="gRule" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#c2f84f" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#c2f84f" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="gHair" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#c2f84f" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#c2f84f" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#c2f84f" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="gSheen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.65"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
 
-      <div class="section reveal" style="--d:.32s">
-        <div class="label">Skills</div>
-        <div class="skills">
-          <span class="skill"><i>🔧</i> C</span>
-          <span class="skill"><i>🐍</i> Python</span>
-          <span class="skill"><i>🗄️</i> MySQL</span>
-          <span class="skill"><i>🌐</i> HTML</span>
-        </div>
-      </div>
-
-      <div class="section reveal" style="--d:.4s">
-        <div class="label">Currently building</div>
-        <ul class="now">
-          <li><span class="pulse"></span> A personal portfolio site</li>
-          <li><span class="pulse"></span> A Python CLI task manager</li>
-          <li><span class="pulse"></span> Getting better at MySQL queries</li>
-        </ul>
-      </div>
-
-      <a class="btn reveal" style="--d:.5s" href="https://github.com/stopit-master" target="_blank" rel="noopener">
-        <span class="btn-icon">🐙</span>
-        <span>GitHub — stopit-master</span>
-        <span class="arrow">↗</span>
-      </a>
-
-      <div class="foot reveal" style="--d:.56s">Built by hand · 2026</div>
-    </main>
-  </div>
+    <pattern id="grid64" width="64" height="64" patternUnits="userSpaceOnUse">
+      <path d="M64 0H0V64" fill="none" stroke="#ffffff" stroke-opacity="0.05" stroke-width="1"/>
+    </pattern>
+    <pattern id="grid42" width="42" height="42" patternUnits="userSpaceOnUse">
+      <path d="M42 0H0V42" fill="none" stroke="#ffffff" stroke-opacity="0.04" stroke-width="1"/>
+    </pattern>
+    <mask id="mGrid" maskContentUnits="objectBoundingBox">
+      <rect width="1" height="1" fill="url(#gMask)"/>
+    </mask>
+    <mask id="mCard" maskContentUnits="objectBoundingBox">
+      <rect width="1" height="1" fill="url(#gMask2)"/>
+    </mask>
+    <clipPath id="cardClip"></clipPath>
+    <clipPath id="btnClip"></clipPath>
+  </defs>
+  <g id="root"></g>
+</svg>
 
 <script>
-  (function () {
-    "use strict";
-    const ring = document.getElementById("ring");
-    const dot = document.getElementById("dot");
-    const aura = document.getElementById("aura");
-    const glow = document.getElementById("glow");
-    const stage = document.getElementById("stage");
-    const card = document.getElementById("card");
-    const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
-    if (!fine) return;
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  var SANS = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+  var MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+  var svg = document.getElementById("page");
+  var root = document.getElementById("root");
+  var cardClip = document.getElementById("cardClip");
+  var btnClip = document.getElementById("btnClip");
+  var fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
 
-    let mx = innerWidth / 2, my = innerHeight / 2;
-    let rx = mx, ry = my, ax = mx, ay = my, on = false;
+  function el(tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    if (attrs) for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
 
-    addEventListener("pointermove", (e) => {
-      if (e.pointerType === "touch") return;
-      mx = e.clientX; my = e.clientY;
-      if (!on) { on = true; rx = ax = mx; ry = ay = my; document.body.classList.add("cursor-on"); }
-      const el = e.target instanceof Element ? e.target : null;
-      document.body.classList.toggle("cursor-hover", !!(el && el.closest("a, button, .skill")));
-    }, { passive: true });
-
-    addEventListener("pointerdown", () => document.body.classList.add("cursor-press"));
-    addEventListener("pointerup", () => document.body.classList.remove("cursor-press"));
-    document.documentElement.addEventListener("pointerleave", () => {
-      on = false; document.body.classList.remove("cursor-on", "cursor-hover", "cursor-press");
-    });
-    addEventListener("blur", () => {
-      on = false; document.body.classList.remove("cursor-on", "cursor-hover", "cursor-press");
-    });
-
-    function tick() {
-      rx += (mx - rx) * 0.24; ry += (my - ry) * 0.24;
-      ax += (mx - ax) * 0.085; ay += (my - ay) * 0.085;
-      ring.style.transform = `translate3d(${rx}px, ${ry}px, 0) translate(-50%, -50%)`;
-      dot.style.transform = `translate3d(${mx}px, ${my}px, 0) translate(-50%, -50%)`;
-      aura.style.transform = `translate3d(${ax}px, ${ay}px, 0) translate(-50%, -50%)`;
-      glow.style.transform = `translate3d(${ax}px, ${ay}px, 0) translate(-50%, -50%)`;
-      const nx = ax / innerWidth - 0.5, ny = ay / innerHeight - 0.5;
-      stage.style.transform = `translate3d(${nx * 28}px, ${ny * 18}px, 0)`;
-      requestAnimationFrame(tick);
+  /* word-wrap helper: returns {el, bottom} */
+  function para(parent, str, x, top, maxW, fs, fill, opts) {
+    opts = opts || {};
+    var lh = opts.lh || 1.6;
+    var t = el("text", { "font-family": opts.family || SANS, "font-size": fs, "font-weight": opts.weight || 400, fill: fill, "text-anchor": opts.anchor || "middle" }, parent);
+    var words = str.split(" "), lines = [], line = "", probe = el("tspan", {}, t);
+    for (var i = 0; i < words.length; i++) {
+      var test = line ? line + " " + words[i] : words[i];
+      probe.textContent = test;
+      if (line && probe.getComputedTextLength() > maxW) { lines.push(line); line = words[i]; }
+      else line = test;
     }
-    requestAnimationFrame(tick);
+    if (line) lines.push(line);
+    probe.remove();
+    var firstBase = top + fs * 0.86;
+    for (var j = 0; j < lines.length; j++) {
+      var s = el("tspan", { x: x, y: (firstBase + j * fs * lh).toFixed(1) }, t);
+      s.textContent = lines[j];
+    }
+    var last = firstBase + (lines.length - 1) * fs * lh;
+    return { el: t, bottom: last + fs * 0.28 };
+  }
 
-    card.addEventListener("pointermove", (e) => {
-      if (e.pointerType === "touch") return;
-      const r = card.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width;
-      const y = (e.clientY - r.top) / r.height;
-      card.style.transform = `perspective(1100px) rotateX(${(0.5 - y) * 5}deg) rotateY(${(x - 0.5) * 7}deg)`;
-      card.style.setProperty("--mx", (x * 100).toFixed(1) + "%");
-      card.style.setProperty("--my", (y * 100).toFixed(1) + "%");
+  var S = null;
+  var px = 0, py = 0, seen = false, crx = 0, cry = 0, cax = 0, cay = 0, curOp = 0, ringR = 17;
+  var hoverCount = 0, hover = false, press = false, insideCard = false;
+  var btnY = 0, icRot = 0, icScale = 1, arrX = 0, arrY = 0, tiltX = 0, tiltY = 0, spotLX = null, spotLY = null;
+  var pageBorn = performance.now() / 1000;
+
+  function enterHover() { hoverCount++; hover = true; }
+  function leaveHover() { hoverCount = Math.max(0, hoverCount - 1); hover = hoverCount > 0; }
+
+  svg.addEventListener("pointermove", function (e) {
+    if (e.pointerType === "touch") return;
+    var r = svg.getBoundingClientRect();
+    px = e.clientX - r.left; py = e.clientY - r.top;
+    if (!seen) { seen = true; crx = cax = px; cry = cay = py; }
+    if (S) insideCard = px >= S.cardX && px <= S.cardX + S.cardW * S.fit && py >= S.cardTop && py <= S.cardTop + S.cardH * S.fit;
+  });
+  addEventListener("pointerdown", function () { press = true; });
+  addEventListener("pointerup", function () { press = false; });
+  addEventListener("pointercancel", function () { press = false; });
+  document.documentElement.addEventListener("pointerleave", function () { seen = false; });
+  addEventListener("blur", function () { seen = false; press = false; });
+
+  function build() {
+    var W = Math.max(280, innerWidth - 20), H = Math.max(320, innerHeight - 24);
+    svg.setAttribute("width", W); svg.setAttribute("height", H);
+    svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+    root.textContent = ""; cardClip.textContent = ""; btnClip.textContent = "";
+    hoverCount = 0; hover = false; btnY = 0; icRot = 0; icScale = 1; arrX = 0; arrY = 0;
+
+    var st = { W: W, H: H, bands: [], pulses: [], btnHover: false, sheenStart: null };
+    S = st;
+
+    /* background */
+    el("rect", { x: 0, y: 0, width: W, height: H, fill: "#000000" }, root);
+    var bandsG = el("g", { filter: "url(#blur60)", opacity: 0.8 }, root);
+    st.bandsG = bandsG;
+    var geo = [["url(#gViolet)", 0.10, 0.16, 130], ["url(#gCyan)", 0.32, 0.11, 90], ["url(#gLime)", 0.54, 0.12, 100], ["url(#gMagenta)", 0.76, 0.09, 80], ["url(#gWarm)", 0.04, 0.07, 70]];
+    for (var bi = 0; bi < geo.length; bi++) {
+      var g = geo[bi], bw = Math.max(g[3], g[2] * W), cx0 = g[1] * W;
+      st.bands.push({ el: el("rect", { x: (cx0 - bw / 2).toFixed(1), y: (-0.35 * H).toFixed(1), width: bw.toFixed(1), height: (1.7 * H).toFixed(1), rx: (bw / 2).toFixed(1), fill: g[0] }, bandsG), cx: cx0 });
+    }
+    el("rect", { x: 0, y: 0, width: W, height: H, fill: "url(#grid64)", mask: "url(#mGrid)" }, root);
+    st.glowEl = el("circle", { r: Math.min(360, W * 0.5), fill: "url(#gGlow)", opacity: 0 }, root);
+
+    /* card geometry */
+    var cardW = Math.min(560, W - 24), padX = cardW < 480 ? 22 : 34, padTop = cardW < 480 ? 30 : 36;
+    var innerW = cardW - padX * 2, cxm = cardW / 2, y = padTop;
+    var content = el("g", {}, root);
+
+    /* badge */
+    var badgeG = el("g", {}, content);
+    var badgeTxt = el("text", { "font-family": MONO, "font-size": 10.5, "font-weight": 600, "letter-spacing": "1.6", fill: "#c2f84f" }, badgeG);
+    badgeTxt.textContent = "FIRST-YEAR CS STUDENT";
+    var btw = badgeTxt.getComputedTextLength(), bPadX = 14, bDotR = 3.2, bGap = 8, bH = 30;
+    var bW = bPadX * 2 + bDotR * 2 + bGap + btw, bX = cxm - bW / 2;
+    var bRect = el("rect", { x: bX.toFixed(1), y: y, width: bW.toFixed(1), height: bH, rx: bH / 2, fill: "#c2f84f", "fill-opacity": 0.07, stroke: "#c2f84f", "stroke-opacity": 0.3, "stroke-width": 1 }, badgeG);
+    badgeG.insertBefore(bRect, badgeTxt);
+    var bDotGlow = el("circle", { cx: (bX + bPadX + bDotR).toFixed(1), cy: y + bH / 2, r: 7, fill: "#c2f84f", opacity: 0.18 }, badgeG);
+    badgeG.insertBefore(bDotGlow, badgeTxt);
+    var bDot = el("circle", { cx: (bX + bPadX + bDotR).toFixed(1), cy: y + bH / 2, r: bDotR, fill: "#c2f84f" }, badgeG);
+    badgeG.insertBefore(bDot, badgeTxt);
+    badgeTxt.setAttribute("x", (bX + bPadX + bDotR * 2 + bGap).toFixed(1));
+    badgeTxt.setAttribute("y", (y + bH / 2 + 3.7).toFixed(1));
+    st.pulses.push({ el: bDot, glow: bDotGlow, phase: 0 });
+    y += bH + 18;
+
+    /* title */
+    var titleG = el("g", {}, content);
+    var t2 = el("text", { x: cxm, y: 0, "text-anchor": "middle", "font-family": SANS, "font-size": 42, "font-weight": 800, "letter-spacing": "-1.2", fill: "url(#gTitle)" }, titleG);
+    t2.textContent = "stopit-master";
+    var F = Math.min(42, Math.max(28, W * 0.085));
+    t2.setAttribute("font-size", F);
+    var len2 = t2.getComputedTextLength();
+    if (len2 > innerW) { F = Math.max(22, F * innerW / len2); t2.setAttribute("font-size", F); }
+    var F1 = F * 0.8;
+    var t1 = el("text", { x: cxm, y: (y + F1 * 0.92).toFixed(1), "text-anchor": "middle", "font-family": SANS, "font-size": F1, "font-weight": 800, "letter-spacing": "-1", fill: "#ffffff" }, titleG);
+    t1.textContent = "Hi, I'm";
+    t2.setAttribute("y", (y + F1 * 0.92 + F * 1.04).toFixed(1));
+    y = y + F1 * 0.92 + F * 1.04 + F * 0.22 + 10;
+
+    /* tagline + bio */
+    var tag = para(content, "Building things with code, one bug at a time.", cxm, y, innerW, cardW < 480 ? 14 : 15.5, "#c9c9d0", { weight: 500, lh: 1.5 });
+    y = tag.bottom + 10;
+    var bio = para(content, "I like backend logic, databases, and figuring out how stuff works under the hood. This is my corner of the internet.", cxm, y, innerW, cardW < 480 ? 13 : 14, "#9a9aa2", { lh: 1.65 });
+    y = bio.bottom + 26;
+
+    /* section label */
+    function label(text, top) {
+      var t = el("text", { x: padX, y: (top + 10).toFixed(1), "font-family": MONO, "font-size": 10.5, "font-weight": 600, "letter-spacing": "1.8", fill: "#9a9aa2" }, content);
+      t.textContent = text;
+      var lw = t.getComputedTextLength();
+      el("line", { x1: (padX + lw + 12).toFixed(1), y1: (top + 6.5).toFixed(1), x2: (cardW - padX).toFixed(1), y2: (top + 6.5).toFixed(1), stroke: "url(#gRule)", "stroke-width": 1 }, content);
+      return top + 15;
+    }
+
+    /* skills */
+    y = label("SKILLS", y) + 13;
+    var pillH = 38, pillGap = 10, pxL = padX, rowY = y;
+    ["🔧 C", "🐍 Python", "🗄️ MySQL", "🌐 HTML"].forEach(function (s) {
+      var pg = el("g", {}, content);
+      var pt = el("text", { "font-family": SANS, "font-size": 14, "font-weight": 500, fill: "#d6d6dc" }, pg);
+      pt.textContent = s;
+      var tw = pt.getComputedTextLength(), pw = tw + 34;
+      if (pxL + pw > cardW - padX + 1 && pxL > padX) { pxL = padX; rowY += pillH + pillGap; }
+      var r = el("rect", { x: pxL.toFixed(1), y: rowY, width: pw.toFixed(1), height: pillH, rx: pillH / 2, fill: "#ffffff", "fill-opacity": 0.045, stroke: "#ffffff", "stroke-opacity": 0.12, "stroke-width": 1 }, pg);
+      pg.insertBefore(r, pt);
+      pt.setAttribute("x", (pxL + 17).toFixed(1));
+      pt.setAttribute("y", (rowY + pillH / 2 + 5).toFixed(1));
+      pg.addEventListener("pointerenter", function () {
+        pg.setAttribute("transform", "translate(0 -4)");
+        r.setAttribute("fill", "#c2f84f"); r.setAttribute("fill-opacity", 0.1);
+        r.setAttribute("stroke", "#c2f84f"); r.setAttribute("stroke-opacity", 0.55);
+        pt.setAttribute("fill", "#ffffff"); enterHover();
+      });
+      pg.addEventListener("pointerleave", function () {
+        pg.removeAttribute("transform");
+        r.setAttribute("fill", "#ffffff"); r.setAttribute("fill-opacity", 0.045);
+        r.setAttribute("stroke", "#ffffff"); r.setAttribute("stroke-opacity", 0.12);
+        pt.setAttribute("fill", "#d6d6dc"); leaveHover();
+      });
+      pxL += pw + pillGap;
     });
-    card.addEventListener("pointerleave", () => {
-      card.style.transform = "perspective(1100px) rotateX(0deg) rotateY(0deg)";
-      card.style.setProperty("--mx", "50%");
-      card.style.setProperty("--my", "18%");
+    y = rowY + pillH + 26;
+
+    /* currently building */
+    y = label("CURRENTLY BUILDING", y) + 14;
+    ["A personal portfolio site", "A Python CLI task manager", "Getting better at MySQL queries"].forEach(function (it, i) {
+      var p = para(content, it, padX + 19, y, innerW - 19, 13.5, "#c9c9d0", { anchor: "start", lh: 1.5 });
+      var cyD = (y + 13.5 * 0.86 - 4.6).toFixed(1);
+      var gl = el("circle", { cx: (padX + 5).toFixed(1), cy: cyD, r: 7.5, fill: "#c2f84f", opacity: 0.16 }, content);
+      content.insertBefore(gl, p.el);
+      var dt = el("circle", { cx: (padX + 5).toFixed(1), cy: cyD, r: 3.5, fill: "#c2f84f" }, content);
+      content.insertBefore(dt, p.el);
+      st.pulses.push({ el: dt, glow: gl, phase: i * 0.9 });
+      y = p.bottom + 9;
     });
+    y += 18;
+
+    /* button */
+    var btnH = 54, btnX = padX, btnY0 = y, btnW = innerW;
+    var btnA = el("a", { href: "https://github.com/stopit-master", target: "_blank", rel: "noopener" }, content);
+    btnA.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", "https://github.com/stopit-master");
+    var btnG = el("g", {}, btnA);
+    el("rect", { x: btnX, y: btnY0, width: btnW, height: btnH, rx: 16, fill: "url(#gLimeBtn)", filter: "url(#btnGlow)" }, btnG);
+    el("rect", { x: btnX, y: btnY0, width: btnW, height: btnH, rx: 16, fill: "none", stroke: "#ffffff", "stroke-opacity": 0.28, "stroke-width": 1 }, btnG);
+    var sheen = el("rect", { x: -200, y: btnY0, width: 90, height: btnH, fill: "url(#gSheen)", "clip-path": "url(#btnClip)", opacity: 0 }, btnG);
+    var icx = btnX + 30, icy = btnY0 + btnH / 2;
+    var icG = el("g", {}, btnG);
+    el("circle", { cx: icx, cy: icy, r: 15, fill: "#0a0a0a" }, icG);
+    var icT = el("text", { x: icx, y: (icy + 5).toFixed(1), "text-anchor": "middle", "font-size": 15, "font-family": SANS }, icG);
+    icT.textContent = "🐙";
+    var arr = el("text", { x: (btnX + btnW - 26).toFixed(1), y: (icy + 5.5).toFixed(1), "text-anchor": "middle", "font-size": 17, fill: "#0a0a0a", "font-family": SANS }, btnG);
+    arr.textContent = "↗";
+    var lbl = el("text", { x: (btnX + btnW / 2 + 4).toFixed(1), y: (icy + 5).toFixed(1), "text-anchor": "middle", "font-size": 15, "font-weight": 700, fill: "#0a0a0a", "font-family": SANS }, btnG);
+    lbl.textContent = "GitHub — stopit-master";
+    st.btnG = btnG; st.sheen = sheen; st.icG = icG; st.icx = icx; st.icy = icy; st.arr = arr; st.btnX = btnX; st.btnW = btnW;
+    st.btnY0 = btnY0; st.btnH = btnH;
+    btnA.addEventListener("pointerenter", function () { st.btnHover = true; st.sheenStart = performance.now() / 1000; enterHover(); });
+    btnA.addEventListener("pointerleave", function () { st.btnHover = false; leaveHover(); });
+    y += btnH + 22;
+
+    /* footer */
+    var foot = el("text", { x: cxm, y: (y + 8).toFixed(1), "text-anchor": "middle", "font-family": MONO, "font-size": 10.5, "letter-spacing": "1.4", fill: "#5b5b63" }, content);
+    foot.textContent = "BUILT BY HAND · 2026";
+    y += 8 + 6 + (cardW < 480 ? 24 : 28);
+    var cardH = y;
+
+    /* clip paths */
+    el("rect", { x: 0, y: 0, width: cardW, height: cardH, rx: 26 }, cardClip);
+    el("rect", { x: btnX, y: btnY0, width: btnW, height: btnH, rx: 16 }, btnClip);
+
+    /* card background */
+    var cardBg = el("g", {}, root);
+    root.insertBefore(cardBg, content);
+    el("rect", { x: 0, y: 0, width: cardW, height: cardH, rx: 26, fill: "url(#gCard)", stroke: "#ffffff", "stroke-opacity": 0.12, "stroke-width": 1, filter: "url(#cardShadow)" }, cardBg);
+    el("rect", { x: 0, y: 0, width: cardW, height: cardH, rx: 26, fill: "url(#grid42)", mask: "url(#mCard)", "clip-path": "url(#cardClip)" }, cardBg);
+    var spot = el("circle", { r: Math.min(340, cardW * 0.7), fill: "url(#gSpot)", "clip-path": "url(#cardClip)" }, cardBg);
+    el("line", { x1: (cardW * 0.14).toFixed(1), x2: (cardW * 0.86).toFixed(1), y1: 1.5, y2: 1.5, stroke: "url(#gHair)", "stroke-width": 1.4 }, cardBg);
+    el("line", { x1: 24, x2: cardW - 24, y1: 3.2, y2: 3.2, stroke: "#ffffff", "stroke-opacity": 0.12, "stroke-width": 1 }, cardBg);
+
+    /* fit + placement */
+    var fit = Math.min(1, (H - 20) / cardH);
+    st.fit = fit; st.cardW = cardW; st.cardH = cardH;
+    st.cardX = (W - cardW * fit) / 2;
+    st.cardTop = Math.max(6, (H - cardH * fit) / 2);
+
+    /* cursor */
+    var cur = el("g", { "pointer-events": "none" }, root);
+    st.aura = el("circle", { r: 120, fill: "url(#gAura)", opacity: 0 }, cur);
+    st.ringGlow = el("circle", { r: 17, fill: "none", stroke: "#c2f84f", "stroke-width": 5, opacity: 0 }, cur);
+    st.ring = el("circle", { r: 17, fill: "none", stroke: "#c2f84f", "stroke-width": 1.5, opacity: 0 }, cur);
+    st.dotGlow = el("circle", { r: 9, fill: "url(#gDot)", opacity: 0 }, cur);
+    st.dot = el("circle", { r: 3, fill: "#eaffb0", opacity: 0 }, cur);
+
+    st.content = content; st.cardBg = cardBg; st.spot = spot;
+    spotLX = null; spotLY = null;
+  }
+
+  /* ───────────── animation loop ───────────── */
+  function tick(ms) {
+    requestAnimationFrame(tick);
+    var st = S;
+    if (!st) return;
+    var now = ms / 1000;
+    var W = st.W, H = st.H;
+
+    /* pointer smoothing */
+    crx += (px - crx) * 0.34; cry += (py - cry) * 0.34;
+    cax += (px - cax) * 0.09; cay += (py - cay) * 0.09;
+    curOp += ((seen ? 1 : 0) - curOp) * 0.2;
+
+    /* entrance */
+    var born = Math.min(1, (now - pageBorn) / 0.9);
+    var ease = 1 - Math.pow(1 - born, 3);
+
+    /* card geometry + hit test */
+    var cw = st.cardW * st.fit, ch = st.cardH * st.fit;
+    insideCard = seen && px >= st.cardX - 4 && px <= st.cardX + cw + 4 && py >= st.cardTop - 4 && py <= st.cardTop + ch + 4;
+
+    /* tilt targets */
+    var nxT = insideCard ? Math.max(-1, Math.min(1, (px - (st.cardX + cw / 2)) / (cw / 2))) : 0;
+    var nyT = insideCard ? Math.max(-1, Math.min(1, (py - (st.cardTop + ch / 2)) / (ch / 2))) : 0;
+    tiltX += (nxT - tiltX) * 0.09; tiltY += (nyT - tiltY) * 0.09;
+    var tx = tiltX * 7, ty = (1 - ease) * 26 + tiltY * 5;
+    var xf = "translate(" + (st.cardX + tx).toFixed(2) + " " + (st.cardTop + ty).toFixed(2) + ") scale(" + st.fit.toFixed(4) + ")";
+    st.content.setAttribute("transform", xf);
+    st.cardBg.setAttribute("transform", xf);
+    st.content.setAttribute("opacity", ease.toFixed(3));
+    st.cardBg.setAttribute("opacity", ease.toFixed(3));
+
+    /* spotlight inside the card (local coords) */
+    var sxT = insideCard ? (px - st.cardX) / st.fit : st.cardW * 0.68;
+    var syT = insideCard ? (py - st.cardTop) / st.fit : st.cardH * 0.16;
+    if (spotLX === null) { spotLX = sxT; spotLY = syT; }
+    spotLX += (sxT - spotLX) * 0.12; spotLY += (syT - spotLY) * 0.12;
+    st.spot.setAttribute("cx", spotLX.toFixed(1));
+    st.spot.setAttribute("cy", spotLY.toFixed(1));
+
+    /* background spectral bands */
+    var nx = Math.max(-1, Math.min(1, (cax / W - 0.5) * 2)), ny = Math.max(-1, Math.min(1, (cay / H - 0.5) * 2));
+    st.bandsG.setAttribute("transform", "translate(" + (-nx * 24).toFixed(1) + " " + (-ny * 15).toFixed(1) + ")");
+    for (var i = 0; i < st.bands.length; i++) {
+      var b = st.bands[i];
+      if (!b.bw) b.bw = parseFloat(b.el.getAttribute("width"));
+      var dx = Math.sin(now * 0.16 + i * 1.7) * W * 0.11 + Math.sin(now * 0.07 + i * 0.9) * W * 0.05;
+      var ang = 21 + Math.sin(now * 0.2 + i * 0.8) * 5.5;
+      var cx = b.cx + dx;
+      b.el.setAttribute("x", (cx - b.bw / 2).toFixed(1));
+      b.el.setAttribute("transform", "rotate(" + ang.toFixed(2) + " " + cx.toFixed(1) + " " + (H * 0.5).toFixed(1) + ")");
+    }
+
+    /* pulsing dots */
+    for (var j = 0; j < st.pulses.length; j++) {
+      var p = st.pulses[j];
+      if (!p.r0) p.r0 = parseFloat(p.el.getAttribute("r"));
+      if (!p.g0) p.g0 = parseFloat(p.glow.getAttribute("r"));
+      var s = 0.5 + 0.5 * Math.sin(now * 2.2 + p.phase);
+      p.el.setAttribute("r", (p.r0 * (0.88 + 0.22 * s)).toFixed(2));
+      p.el.setAttribute("opacity", (0.55 + 0.45 * s).toFixed(2));
+      p.glow.setAttribute("r", (p.g0 * (0.75 + 0.55 * s)).toFixed(2));
+      p.glow.setAttribute("opacity", (0.08 + 0.16 * s).toFixed(2));
+    }
+
+    /* button hover motion + sheen sweep */
+    if (st.sheenStart === null) st.sheenStart = now - 10;
+    var down = press && st.btnHover;
+    var bT = down ? -1 : (st.btnHover ? -3.5 : 0);
+    btnY += (bT - btnY) * 0.2;
+    var btScale = st.btnHover ? 1.012 : 1;
+    st.btnG.setAttribute("transform", "translate(" + (st.btnX + st.btnW / 2).toFixed(1) + " " + (st.btnY0 + st.btnH / 2 + btnY).toFixed(2) + ") scale(" + (btScale + (btnY / 60)).toFixed(4) + ") translate(" + (-(st.btnX + st.btnW / 2)).toFixed(1) + " " + (-(st.btnY0 + st.btnH / 2)).toFixed(1) + ")");
+    icRot += ((st.btnHover ? -12 : 0) - icRot) * 0.18;
+    icScale += ((st.btnHover ? 1.1 : 1) - icScale) * 0.18;
+    st.icG.setAttribute("transform", "translate(" + st.icx + " " + st.icy + ") rotate(" + icRot.toFixed(2) + ") scale(" + icScale.toFixed(3) + ") translate(" + (-st.icx) + " " + (-st.icy) + ")");
+    arrX += ((st.btnHover ? 3.5 : 0) - arrX) * 0.2;
+    arrY += ((st.btnHover ? -3.5 : 0) - arrY) * 0.2;
+    st.arr.setAttribute("transform", "translate(" + arrX.toFixed(2) + " " + arrY.toFixed(2) + ")");
+    if (now - st.sheenStart > 3.8 && !st.btnHover) st.sheenStart = now;
+    var sp = (now - st.sheenStart) / 0.8;
+    if (sp >= 0 && sp < 1) {
+      st.sheen.setAttribute("x", (st.btnX - 100 + sp * (st.btnW + 110)).toFixed(1));
+      st.sheen.setAttribute("opacity", (Math.sin(sp * Math.PI) * 0.85).toFixed(3));
+    } else {
+      st.sheen.setAttribute("opacity", 0);
+    }
+
+    /* pointer glow on backdrop */
+    st.glowEl.setAttribute("cx", cax.toFixed(1));
+    st.glowEl.setAttribute("cy", cay.toFixed(1));
+    st.glowEl.setAttribute("opacity", (curOp * 0.85).toFixed(3));
+
+    /* cursor: dot pinned exactly to pointer, ring/aura spring behind */
+    var rT = press ? 12 : (hover ? 30 : 17);
+    ringR += (rT - ringR) * 0.22;
+    st.dot.setAttribute("cx", px.toFixed(2)); st.dot.setAttribute("cy", py.toFixed(2));
+    st.dot.setAttribute("r", (hover ? 2.4 : 3).toFixed(2));
+    st.dot.setAttribute("opacity", curOp.toFixed(3));
+    st.dotGlow.setAttribute("cx", px.toFixed(2)); st.dotGlow.setAttribute("cy", py.toFixed(2));
+    st.dotGlow.setAttribute("r", (hover ? 14 : 9).toFixed(2));
+    st.dotGlow.setAttribute("opacity", (curOp * (press ? 0.95 : 0.8)).toFixed(3));
+    st.ring.setAttribute("cx", crx.toFixed(2)); st.ring.setAttribute("cy", cry.toFixed(2));
+    st.ring.setAttribute("r", ringR.toFixed(2));
+    st.ring.setAttribute("opacity", curOp.toFixed(3));
+    st.ring.setAttribute("stroke", hover ? "#d6ff6b" : "#c2f84f");
+    st.ring.setAttribute("fill", "#c2f84f");
+    st.ring.setAttribute("fill-opacity", (hover ? (press ? 0.3 : 0.13) : (press ? 0.16 : 0)).toFixed(3));
+    st.ring.setAttribute("stroke-width", hover ? 1.8 : 1.5);
+    st.ringGlow.setAttribute("cx", crx.toFixed(2)); st.ringGlow.setAttribute("cy", cry.toFixed(2));
+    st.ringGlow.setAttribute("r", ringR.toFixed(2));
+    st.ringGlow.setAttribute("stroke", hover ? "#d6ff6b" : "#c2f84f");
+    st.ringGlow.setAttribute("stroke-width", hover ? 7 : 4);
+    st.ringGlow.setAttribute("opacity", (curOp * (hover ? 0.3 : 0.14) + (press ? 0.22 * curOp : 0)).toFixed(3));
+    st.aura.setAttribute("cx", cax.toFixed(1)); st.aura.setAttribute("cy", cay.toFixed(1));
+    st.aura.setAttribute("r", (hover ? 140 : 115).toFixed(1));
+    st.aura.setAttribute("opacity", (curOp * (hover ? 1 : 0.7)).toFixed(3));
+  }
+
+  var rzT = null;
+  addEventListener("resize", function () {
+    clearTimeout(rzT);
+    rzT = setTimeout(function () { pageBorn = performance.now() / 1000; build(); }, 80);
+  });
+
+  build();
+  requestAnimationFrame(tick);
   })();
 </script>
-
 </body>
 </html>
